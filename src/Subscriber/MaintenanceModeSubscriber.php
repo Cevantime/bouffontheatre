@@ -5,6 +5,7 @@ namespace App\Subscriber;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -26,6 +27,13 @@ class MaintenanceModeSubscriber implements EventSubscriberInterface
             return;
         }
         if($this->security->isGranted('ROLE_ADMIN')) {
+            return;
+        }
+        // A machine client (the Quotas tool) is told to come back later, not sent to a login page it cannot use.
+        if (str_starts_with($event->getRequest()->getPathInfo(), '/api/quotas')) {
+            $event->setResponse(new JsonResponse(['error' => 'Site en maintenance.'], 503, ['Retry-After' => '300']));
+            $event->stopPropagation();
+
             return;
         }
         $route = $event->getRequest()->attributes->get('_route');
