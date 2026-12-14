@@ -28,6 +28,7 @@ class SyncKotaBookingCommand extends Command
     {
         $this->addOption('show-id', null, InputOption::VALUE_REQUIRED, 'ID local du spectacle à synchroniser');
         $this->addOption('kota-show-id', null, InputOption::VALUE_REQUIRED, 'ID Kota du spectacle à synchroniser');
+        $this->addOption('all', null, InputOption::VALUE_NONE, 'Synchroniser tous les spectacles liés à Kota, même sans date future');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -62,8 +63,9 @@ class SyncKotaBookingCommand extends Command
             return Command::SUCCESS;
         }
 
-        $count = $this->synchronizer->syncAll();
-        $io->success(sprintf('%d spectacle(s) synchronisé(s) depuis Kota en %d s.', $count, time() - $started));
+        $onlyUpcoming = !(bool) $input->getOption('all');
+        $count = $this->synchronizer->syncAll($onlyUpcoming);
+        $io->success(sprintf('%d spectacle(s) synchronisé(s) depuis Kota en %d s.%s', $count, time() - $started, $onlyUpcoming ? ' (spectacles liés avec dates futures uniquement)' : ''));
 
         return Command::SUCCESS;
     }

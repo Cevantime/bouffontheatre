@@ -48,6 +48,22 @@ class ShowRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
+    /**
+     * @return Show[]
+     */
+    public function findMappedWithUpcomingPerformances(): array
+    {
+        return $this->createQueryBuilder('s')
+            ->innerJoin('s.performances', 'p')
+            ->andWhere('s.kotaShowId IS NOT NULL')
+            ->andWhere('p.performedAt > :from')
+            ->setParameter('from', new \DateTimeImmutable('-1 hour'))
+            ->distinct()
+            ->orderBy('s.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     //    /**
     //     * @return Show[] Returns an array of Show objects
     //     */

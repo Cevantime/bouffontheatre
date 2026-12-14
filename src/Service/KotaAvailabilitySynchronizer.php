@@ -108,10 +108,14 @@ class KotaAvailabilitySynchronizer
     }
 
     /** @return int */
-    public function syncAll(): int
+    public function syncAll(bool $onlyUpcoming = true): int
     {
         $count = 0;
-        foreach ($this->shows->findAll() as $show) {
+        $shows = $onlyUpcoming
+            ? $this->shows->findMappedWithUpcomingPerformances()
+            : $this->shows->findAll();
+
+        foreach ($shows as $show) {
             if (!$show instanceof Show || null === $show->getKotaShowId()) {
                 continue;
             }
