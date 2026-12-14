@@ -29,6 +29,14 @@ class KotaClient
         return $this->get('/api/v1/shows/'.$id);
     }
 
+    /** @return array<string, mixed> */
+    public function getShows(int $limit = 500): array
+    {
+        $limit = max(1, min(500, $limit));
+
+        return $this->get('/api/v1/shows?limit='.$limit);
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
