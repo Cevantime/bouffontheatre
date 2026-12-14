@@ -19,6 +19,11 @@ security:
             stateless: true
             access_token:
                 token_handler: App\Security\QuotasTokenHandler
+        # Kota webhooks: signature-verified in controller.
+        webhooks:
+            pattern: ^/api/webhooks
+            stateless: true
+            security: false
         main:
             switch_user: true
             lazy: true

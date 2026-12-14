@@ -39,7 +39,12 @@ class ShowAdmin extends AbstractAdmin
             ->add('billetreducTitle', null, [
                 'label' => 'Nom du projet sur billetreduc',
                 'required' => false,
-                'help' => 'Important pour retrouver les nombres de résas !'
+                'help' => 'Ancien lien de correspondance Billetreduc (remplacé par Kota).'
+            ])
+            ->add('kotaShowId', null, [
+                'label' => 'ID du spectacle dans Kota',
+                'required' => false,
+                'help' => 'Identifiant du spectacle dans Kota (Quotas) pour synchroniser les réservations billeteries.'
             ])
             ->add('slug', null, [
                 'label' => 'Slug',

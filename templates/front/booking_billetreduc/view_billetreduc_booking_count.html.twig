@@ -1,83 +1,37 @@
 {% extends "front/base.html.twig" %}
 
 {% block title %}
-    Notre blog
-{% endblock %}
-
-{% block stylesheets %}
-    <style>
-
-        .dashboard-row {
-            width: 100%;
-            display: table;
-        }
-
-        .dashboard-row > div {
-            display: inline-block;
-        }
-
-        .dashboard-header > div {
-            display: inline-block;
-        }
-
-        .dashboard-row:not(.w-full) {
-            display: table-row;
-        }
-
-        .dashboard-row:not(.w-full) > div {
-            display: table-cell;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(1),
-        .dashboard-row:not(.w-full) > div:nth-child(2),
-        .dashboard-row:not(.w-full) > div:nth-child(4),
-        .dashboard-row:not(.w-full) > div:nth-child(5),
-        .dashboard-row:not(.w-full) > div:nth-child(6),
-        .dashboard-row:not(.w-full) > div:nth-child(9),
-        .dashboard-row:not(.w-full) > div:nth-child(10) {
-            display: none;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(4) {
-            width: 20% !important;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(7) {
-            width: 10% !important;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(7) span a {
-            text-decoration: none;
-            color: black;
-            cursor: default;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(8) {
-            width: 10% !important;
-        }
-
-    </style>
+    Réservations billeteries - {{ show.name }}
 {% endblock %}
 
 {% block body %}
-    <div class="container">
+    <div class="container mt-5">
         <h1>Réservations pour le spectacle "{{ show.name }}"</h1>
-        {% for i in insights %}
-            {{ i.html | raw }}
-            <p class="mt-5">
-                Mis à jour le {{ i.createdAt | date("d/m/Y à H:i", "Europe/Paris") }}
-            </p>
-        {% endfor %}
-        <script>
+        <p class="text-muted">Mis à jour le {{ snapshot.fetchedAt | date("d/m/Y à H:i", "Europe/Paris") }}</p>
 
-            document.addEventListener('DOMContentLoaded', () => {
-               document.querySelectorAll('.dashboard-row a').forEach((el) => {
-                   el.addEventListener('click', (evt) => {
-                       evt.preventDefault();
-                       return false;
-                   });
-               })
-            });
-        </script>
+        {% for listing in snapshot.listings %}
+            <div class="mb-3">
+                <h2 class="h6 mb-1">
+                    {{ listing.platformName }} — {{ listing.startsAt | date('d/m/Y H:i') }}
+                    {% if listing.platformStatus == 'ok' %}
+                        <span class="badge text-bg-success">OK</span>
+                    {% else %}
+                        <span class="badge text-bg-warning">À vérifier</span>
+                    {% endif %}
+                </h2>
+                <div class="small text-muted">
+                    Vendus: {{ listing.sold ?? '-' }} / Restants: {{ listing.remaining ?? '-' }} / Capacité: {{ listing.capacity ?? '-' }}
+                </div>
+                {% if listing.tariffs is not empty %}
+                    <ul class="small mb-0">
+                        {% for tariff in listing.tariffs %}
+                            <li>{{ tariff.label }}: {{ tariff.sold ?? '-' }}{% if tariff.quota is not null %} / {{ tariff.quota }}{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% else %}
+            <p>Aucune donnée disponible.</p>
+        {% endfor %}
     </div>
 {% endblock %}

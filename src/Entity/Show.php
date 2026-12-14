@@ -50,8 +50,14 @@ class Show extends Project
     #[ORM\OneToMany(mappedBy: 'relatedShow', targetEntity: Insight::class)]
     private Collection $insights;
 
+    #[ORM\OneToOne(mappedBy: 'show', targetEntity: BookingAvailabilitySnapshot::class, cascade: ['persist', 'remove'])]
+    private ?BookingAvailabilitySnapshot $bookingAvailabilitySnapshot = null;
+
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $billetreducTitle = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?int $kotaShowId = null;
 
     #[ORM\Column]
     private bool $bookableOnline = false;
@@ -412,6 +418,33 @@ class Show extends Project
     public function setBilletreducTitle(?string $billetreducTitle): static
     {
         $this->billetreducTitle = $billetreducTitle;
+
+        return $this;
+    }
+
+    public function getKotaShowId(): ?int
+    {
+        return $this->kotaShowId;
+    }
+
+    public function setKotaShowId(?int $kotaShowId): static
+    {
+        $this->kotaShowId = $kotaShowId;
+
+        return $this;
+    }
+
+    public function getBookingAvailabilitySnapshot(): ?BookingAvailabilitySnapshot
+    {
+        return $this->bookingAvailabilitySnapshot;
+    }
+
+    public function setBookingAvailabilitySnapshot(?BookingAvailabilitySnapshot $bookingAvailabilitySnapshot): static
+    {
+        $this->bookingAvailabilitySnapshot = $bookingAvailabilitySnapshot;
+        if (null !== $bookingAvailabilitySnapshot && $bookingAvailabilitySnapshot->getShow() !== $this) {
+            $bookingAvailabilitySnapshot->setShow($this);
+        }
 
         return $this;
     }

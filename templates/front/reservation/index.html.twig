@@ -1,58 +1,4 @@
 {% extends "front/base.html.twig" %}
-{% block stylesheets %}
-    <style>
-
-        .dashboard-row {
-            width: 100%;
-            display: table;
-        }
-
-        .dashboard-row > div {
-            display: inline-block;
-        }
-
-        .dashboard-header > div {
-            display: inline-block;
-        }
-
-        .dashboard-row:not(.w-full) {
-            display: table-row;
-        }
-
-        .dashboard-row:not(.w-full) > div {
-            display: table-cell;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(1),
-        .dashboard-row:not(.w-full) > div:nth-child(2),
-        .dashboard-row:not(.w-full) > div:nth-child(4),
-        .dashboard-row:not(.w-full) > div:nth-child(5),
-        .dashboard-row:not(.w-full) > div:nth-child(6),
-        .dashboard-row:not(.w-full) > div:nth-child(9),
-        .dashboard-row:not(.w-full) > div:nth-child(10) {
-            display: none;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(4) {
-            width: 20% !important;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(7) {
-            width: 10% !important;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(7) span a {
-            text-decoration: none;
-            color: black;
-            cursor: default;
-        }
-
-        .dashboard-row:not(.w-full) > div:nth-child(8) {
-            width: 10% !important;
-        }
-
-    </style>
-{% endblock %}
 {% block title %}
     Réservation pour le spectacle {{ show.name }}
 {% endblock %}
@@ -75,28 +21,99 @@
     <header class="container mt-5">
         <h1>Réservations pour le spectacle <em>{{ show.name }}</em></h1>
     </header>
-    {% if is_granted('ROLE_INSIGHT_SHOW_VIEW', show) and insights %}
-        <section class="container" id="show-billetreduc">
-            <h2>Réservations billetreduc</h2>
-            {% for i in insights %}
-                {{ i.html | raw }}
-                <p class="mt-5">
-                    Mis à jour le {{ i.createdAt | date("d/m/Y à H:i", "Europe/Paris") }}
-                </p>
-            {% endfor %}
-            <script>
 
-                document.addEventListener('DOMContentLoaded', () => {
-                    document.querySelectorAll('.dashboard-row a').forEach((el) => {
-                        el.addEventListener('click', (evt) => {
-                            evt.preventDefault();
-                            return false;
-                        });
-                    })
-                });
-            </script>
+    {% if is_granted('ROLE_INSIGHT_SHOW_VIEW', show) and snapshot %}
+        <section class="container" id="show-ticketing">
+            <h2>Réservations billeteries</h2>
+            <p class="text-muted">
+                Mis à jour le {{ snapshot.fetchedAt | date("d/m/Y à H:i", "Europe/Paris") }}
+            </p>
+
+            {% set listings = snapshot.listings %}
+            {% if listings is empty %}
+                <p>Aucune donnée de billeterie disponible pour l'instant.</p>
+            {% else %}
+                {% set platforms = {} %}
+                {% for listing in listings %}
+                    {% set key = listing.platformName %}
+                    {% set platforms = platforms|merge({ (key): (platforms[key]|default([]))|merge([listing]) }) %}
+                {% endfor %}
+
+                {% for platformName, platformListings in platforms %}
+                    {% set first = platformListings|first %}
+                    <div class="mb-4">
+                        <h3 class="h5 d-flex align-items-center gap-2">
+                            {{ platformName }}
+                            {% if first.platformStatus == 'ok' %}
+                                <span class="badge text-bg-success">OK</span>
+                            {% else %}
+                                <span class="badge text-bg-warning">À vérifier</span>
+                            {% endif %}
+                            {% if first.platformLastSyncAt %}
+                                <small class="text-muted fw-normal">Dernière synchro : {{ first.platformLastSyncAt | date("d/m/Y à H:i", "Europe/Paris") }}</small>
+                            {% endif %}
+                        </h3>
+                        {% if first.platformStatus != 'ok' %}
+                            <p class="text-warning small mb-2">Les données de cette billeterie peuvent manquer de fraîcheur.</p>
+                        {% endif %}
+
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Heure</th>
+                                        <th>Vendus</th>
+                                        <th>Restants</th>
+                                        <th>Capacité</th>
+                                        <th>Détail tarifs</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for listing in platformListings %}
+                                        <tr>
+                                            <td>{{ listing.startsAt | date('d/m/Y') }}</td>
+                                            <td>{{ listing.startsAt | date('H:i') }}</td>
+                                            <td>{{ listing.sold is not null ? listing.sold : '-' }}</td>
+                                            <td>
+                                                {% if listing.remaining is not null %}
+                                                    {{ listing.remaining }}
+                                                    {% if listing.overbooked %}
+                                                        <span class="badge text-bg-danger ms-1">Sur-réservation</span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    -
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ listing.capacity is not null ? listing.capacity : '-' }}</td>
+                                            <td>
+                                                {% if listing.tariffs is not empty %}
+                                                    <ul class="list-unstyled mb-0 small">
+                                                        {% for tariff in listing.tariffs %}
+                                                            <li>
+                                                                {{ tariff.label }}:
+                                                                {{ tariff.sold is not null ? tariff.sold : '-' }}
+                                                                {% if tariff.quota is not null %}
+                                                                    / {{ tariff.quota }}
+                                                                {% endif %}
+                                                            </li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% endif %}
         </section>
     {% endif %}
+
     <section id="show-performances" class="container">
         <h2 class="mb-4">Réservations sur le site</h2>
         <div class="row">
