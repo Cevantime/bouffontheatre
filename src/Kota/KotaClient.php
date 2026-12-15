@@ -64,6 +64,12 @@ class KotaClient
         return $this->get('/api/v1/platforms');
     }
 
+    /** The page of Kota where a show is completed (the API and the pages are served from the same address). */
+    public function showEditUrl(int $kotaShowId): ?string
+    {
+        return $this->isConfigured() ? rtrim($this->baseUrl, '/').'/spectacles/'.$kotaShowId.'/modifier' : null;
+    }
+
     /** The id of the platform that is the theatre's own site, where the shows are first made. */
     public function findSourcePlatformId(): ?int
     {

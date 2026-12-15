@@ -30,6 +30,14 @@ class WorkflowPublicationService
     ) {
     }
 
+    /** Where the show is completed in Kota, once Kota knows it. */
+    public function kotaEditUrl(Workflow $workflow): ?string
+    {
+        $id = $workflow->getAssociatedShow()?->getKotaShowId();
+
+        return null === $id ? null : $this->kota->showEditUrl($id);
+    }
+
     public function isAvailable(): bool
     {
         return $this->kota->isConfigured();

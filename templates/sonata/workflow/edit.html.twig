@@ -34,6 +34,33 @@
             font-size: 1.3rem;
         }
 
+        details.manual-link > summary {
+            display: inline-block;
+            list-style: none;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+
+        details.manual-link > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        details.manual-link > summary .when-open,
+        details.manual-link[open] > summary .when-closed {
+            display: none;
+        }
+
+        details.manual-link[open] > summary .when-open {
+            display: inline;
+        }
+
+        details.manual-link > .manual-link-body {
+            margin-top: 1.5rem;
+            padding: 1.5rem 2rem;
+            border-left: 4px solid #3c8dbc;
+            background: rgba(0, 0, 0, 0.03);
+        }
+
         .insight {
             background: rgba(0, 0, 0, 0.05);
             padding: 2rem;
@@ -273,6 +300,7 @@
                 {% else %}
                     <form method="post" action="{{ path('app_workflow_publication_publish', {id: workflow.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('workflow_publication_' ~ workflow.id) }}">
+                        <input type="hidden" name="keep_selection" value="1">
                         <table class="table table-bordered">
                             <thead>
                             <tr>
@@ -298,6 +326,7 @@
                                             <a href="{{ publication.publicUrl }}" target="_blank" rel="noopener">{{ publication.publicUrl }}</a>
                                         {% elseif publication.missingFields is not empty %}
                                             À compléter dans Kota : {{ publication.missingFields|join(', ') }}
+                                            {% if kota_edit_url %}(<a href="{{ kota_edit_url }}" target="_blank" rel="noopener">ouvrir le spectacle dans Kota</a>){% endif %}
                                         {% endif %}
                                         {% if publication.message %}<br><small>{{ publication.message }}</small>{% endif %}
                                     </td>
@@ -306,22 +335,38 @@
                             </tbody>
                         </table>
                         <button type="submit" class="btn btn-primary" {% if not can_publish %}disabled{% endif %}>
-                            Diffuser sur les plateformes cochées
+                            <i class="fas fa-paper-plane"></i> Diffuser sur les plateformes cochées
                         </button>
                         <button type="submit" class="btn btn-default"
                                 formaction="{{ path('app_workflow_publication_select', {id: workflow.id}) }}">
-                            Enregistrer le choix
+                            <i class="fas fa-bookmark"></i> Mémoriser ma sélection
                         </button>
                         <button type="submit" class="btn btn-default"
                                 formaction="{{ path('app_workflow_publication_refresh', {id: workflow.id}) }}">
-                            Actualiser
+                            <i class="fas fa-sync"></i> Actualiser
                         </button>
+                        {% if kota_edit_url %}
+                            <a class="btn btn-default" href="{{ kota_edit_url }}" target="_blank" rel="noopener">
+                                <i class="fas fa-external-link-alt"></i> Compléter le spectacle dans Kota
+                            </a>
+                        {% endif %}
                     </form>
+                    <ul class="help-block">
+                        <li><strong>Diffuser</strong> : demande à Kota de créer le spectacle (et ses séances) sur les
+                            plateformes cochées. Rien n'est envoyé tant que vous n'avez pas cliqué ici, et le bouton
+                            n'est actif que si toutes les plateformes cochées sont prêtes.</li>
+                        <li><strong>Mémoriser ma sélection</strong> : garde les cases cochées pour plus tard, sans
+                            contacter Kota ni rien envoyer aux plateformes. Utile pour préparer la diffusion pendant
+                            que vous complétez le spectacle.</li>
+                        <li><strong>Actualiser</strong> : relit l'état des plateformes dans Kota (ce qui manque encore,
+                            en ligne ou non) et récupère les liens de réservation dès qu'ils existent. Vos cases
+                            cochées sont conservées.</li>
+                    </ul>
                     {% if not can_publish %}
                         <p><small>
-                            Le bouton s'active quand au moins une plateforme est cochée et que toutes les plateformes
-                            cochées sont prêtes. Pour changer l'état d'une plateforme, complétez le spectacle dans Kota,
-                            puis cliquez sur « Actualiser ».
+                            Le bouton « Diffuser » s'active quand au moins une plateforme est cochée et que toutes les
+                            plateformes cochées sont prêtes. Pour qu'une plateforme « À compléter » devienne prête,
+                            complétez le spectacle dans Kota, puis cliquez sur « Actualiser ».
                         </small></p>
                     {% endif %}
                 {% endif %}
@@ -339,9 +384,18 @@
                     {% endfor %}
                 </ul>
             {% endif %}
-            <details>
-                <summary>Ajouter un lien de réservation à la main</summary>
-                {{ form(shop_link_form) }}
+            <details class="manual-link">
+                <summary class="btn btn-default">
+                    <span class="when-closed"><i class="fas fa-plus"></i> Ajouter un lien de réservation à la main <i class="fas fa-chevron-down"></i></span>
+                    <span class="when-open"><i class="fas fa-minus"></i> Masquer le formulaire <i class="fas fa-chevron-up"></i></span>
+                </summary>
+                <div class="manual-link-body">
+                    <p class="help-block" style="margin-top: 0;">
+                        Pour un site de réservation que Kota ne gère pas : le lien est ajouté tel quel au spectacle et
+                        valide l'étape.
+                    </p>
+                    {{ form(shop_link_form) }}
+                </div>
             </details>
         </div>
         {{ workflow_section_end() }}

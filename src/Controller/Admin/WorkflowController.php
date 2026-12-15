@@ -80,6 +80,7 @@ class WorkflowController extends AbstractController
             'workflow_service' => $workflowService,
             'kota_available' => $publicationService->isAvailable(),
             'can_publish' => $publicationService->canPublish($workflow),
+            'kota_edit_url' => $publicationService->kotaEditUrl($workflow),
         ];
         $contract = $workflow->getContract();
         if ($contract === null) {
@@ -171,6 +172,10 @@ class WorkflowController extends AbstractController
     public function publicationRefresh(Workflow $workflow, Request $request, WorkflowPublicationService $service): Response
     {
         if ($this->isCsrfTokenValid('workflow_publication_'.$workflow->getId(), $request->getPayload()->getString('_token'))) {
+            // Refreshing from the table must not lose the boxes that were ticked and not saved yet.
+            if ($request->getPayload()->has('keep_selection')) {
+                $service->select($workflow, $this->chosenPlatforms($request));
+            }
             try {
                 foreach ($service->refresh($workflow) as $note) {
                     $this->addFlash('info', $note);
@@ -183,7 +188,7 @@ class WorkflowController extends AbstractController
         return $this->redirectToRoute('app_workflow_edit', ['id' => $workflow->getId(), '_fragment' => 'publication']);
     }
 
-    /** Keeps the platforms the user ticked, without asking Kota to do anything. */
+    /** Keeps the platforms the user ticked for later, without asking Kota to do anything. */
     #[Route(path: '/workflow/publication/{id}/select', name: 'app_workflow_publication_select', methods: ['POST'])]
     public function publicationSelect(Workflow $workflow, Request $request, WorkflowPublicationService $service): Response
     {
