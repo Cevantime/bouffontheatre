@@ -24,7 +24,9 @@ use App\Form\WorkflowUserType;
 use App\Repository\ContractRepository;
 use App\Service\DTOService;
 use App\Service\EmailService;
+use App\Kota\KotaApiException;
 use App\Service\MediaZipService;
+use App\Service\WorkflowPublicationService;
 use App\Service\WorkflowService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -71,10 +73,13 @@ class WorkflowController extends AbstractController
         EntityManagerInterface $entityManager,
         ContractFactory        $contractFactory,
         DTOService             $DTOService,
+        WorkflowPublicationService $publicationService,
     ): Response {
         $viewData = [
             'workflow' => $workflow,
-            'workflow_service' => $workflowService
+            'workflow_service' => $workflowService,
+            'kota_available' => $publicationService->isAvailable(),
+            'can_publish' => $publicationService->canPublish($workflow),
         ];
         $contract = $workflow->getContract();
         if ($contract === null) {
@@ -159,6 +164,59 @@ class WorkflowController extends AbstractController
         }
         $viewData['shop_link_form'] = $shopLinkForm;
         return $this->render('sonata/workflow/edit.html.twig', $viewData);
+    }
+
+    /** Makes the show exist in Kota (the first time), and reads where each platform stands. */
+    #[Route(path: '/workflow/publication/{id}/refresh', name: 'app_workflow_publication_refresh', methods: ['POST'])]
+    public function publicationRefresh(Workflow $workflow, Request $request, WorkflowPublicationService $service): Response
+    {
+        if ($this->isCsrfTokenValid('workflow_publication_'.$workflow->getId(), $request->getPayload()->getString('_token'))) {
+            try {
+                foreach ($service->refresh($workflow) as $note) {
+                    $this->addFlash('info', $note);
+                }
+            } catch (KotaApiException $e) {
+                $this->addFlash('error', 'Kota : '.$e->getMessage());
+            }
+        }
+
+        return $this->redirectToRoute('app_workflow_edit', ['id' => $workflow->getId(), '_fragment' => 'publication']);
+    }
+
+    /** Keeps the platforms the user ticked, without asking Kota to do anything. */
+    #[Route(path: '/workflow/publication/{id}/select', name: 'app_workflow_publication_select', methods: ['POST'])]
+    public function publicationSelect(Workflow $workflow, Request $request, WorkflowPublicationService $service): Response
+    {
+        if ($this->isCsrfTokenValid('workflow_publication_'.$workflow->getId(), $request->getPayload()->getString('_token'))) {
+            $service->select($workflow, $this->chosenPlatforms($request));
+        }
+
+        return $this->redirectToRoute('app_workflow_edit', ['id' => $workflow->getId(), '_fragment' => 'publication']);
+    }
+
+    /** Asks Kota to put the show online on the platforms that were ticked: Kota does it in the background. */
+    #[Route(path: '/workflow/publication/{id}/publish', name: 'app_workflow_publication_publish', methods: ['POST'])]
+    public function publicationPublish(Workflow $workflow, Request $request, WorkflowPublicationService $service): Response
+    {
+        if ($this->isCsrfTokenValid('workflow_publication_'.$workflow->getId(), $request->getPayload()->getString('_token'))) {
+            $service->select($workflow, $this->chosenPlatforms($request));
+            try {
+                $count = $service->publish($workflow);
+                $this->addFlash('success', sprintf('Kota met le spectacle en ligne sur %d plateforme(s). Le lien de réservation apparaîtra ici dès que la plateforme l\'aura publié : utilisez « Actualiser ».', $count));
+            } catch (\DomainException $e) {
+                $this->addFlash('error', $e->getMessage());
+            } catch (KotaApiException $e) {
+                $this->addFlash('error', 'Kota : '.$e->getMessage());
+            }
+        }
+
+        return $this->redirectToRoute('app_workflow_edit', ['id' => $workflow->getId(), '_fragment' => 'publication']);
+    }
+
+    /** @return list<int> */
+    private function chosenPlatforms(Request $request): array
+    {
+        return array_values(array_map('intval', array_filter((array) $request->getPayload()->all('platforms'), 'is_numeric')));
     }
 
     #[Route(path: '/workflow/create-from-contract/{id}', name: 'app_workflow_create_from_contract', options: ['expose' => true])]

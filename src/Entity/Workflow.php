@@ -93,9 +93,15 @@ class Workflow
     #[ORM\OrderBy(['workedAt' => 'ASC'])]
     private Collection $overtimes;
 
+    /** @var Collection<int, WorkflowPublication> */
+    #[ORM\OneToMany(mappedBy: 'workflow', targetEntity: WorkflowPublication::class, orphanRemoval: true, cascade: ['persist', 'remove'])]
+    #[ORM\OrderBy(['kotaPlatformId' => 'ASC'])]
+    private Collection $publications;
+
     public function __construct()
     {
         $this->overtimes = new ArrayCollection();
+        $this->publications = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -321,6 +327,23 @@ class Workflow
             if ($overtime->getWorkflow() === $this) {
                 $overtime->setWorkflow(null);
             }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, WorkflowPublication>
+     */
+    public function getPublications(): Collection
+    {
+        return $this->publications;
+    }
+
+    public function addPublication(WorkflowPublication $publication): static
+    {
+        if (!$this->publications->contains($publication)) {
+            $this->publications->add($publication);
         }
 
         return $this;

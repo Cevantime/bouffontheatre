@@ -76,6 +76,7 @@
     </style>
 {% endblock %}
 {% block sonata_admin_content %}
+    {{ block('notice') }}
     <h1>Workflow du spectacle <em>{{ workflow.associatedShow }}</em> du {{ workflow.createdAt.format('d/m/Y') }}</h1>
     {% if workflow.closed %}
         <div class="alert alert-warning">
@@ -224,21 +225,21 @@
         </div>
         {{ workflow_section_end() }}
         {{ workflow_section_start(workflow, constant('App\\Entity\\Workflow::STEP_BILLETREDUC')) }}
-        <div class="box-header">
-            Lien de réservation
+        <div class="box-header" id="publication">
+            Diffusion et liens de réservation
         </div>
         <div class="box-body">
             <div class="insight">
                 <p>
-                    <i class="fas fa-exclamation-triangle"></i> Cette étape est indispensable pour établir le lien avec
-                    le site de réservation
+                    <i class="fas fa-exclamation-triangle"></i> Cette étape met le spectacle en ligne sur les sites de
+                    réservation et établit le lien avec eux. Elle est validée dès qu'un lien de réservation existe.
                 </p>
                 <ul>
                     <li>
                         Vous pouvez accéder à l'édition complète du spectacle
                         <a target="_blank" href="{{ path('admin_app_show_edit', {id: workflow.associatedShow.id}) }}">ici</a>
                     </li>
-                    
+
                     <li>
                         Vous pouvez télécharger les médias du spectacle (bannière, affiche, photos de galerie) :
                         <a class="btn btn-primary" target="_blank"
@@ -247,13 +248,101 @@
                     </li>
                 </ul>
             </div>
-            {% if workflow.associatedShow.shopLinks.empty %}
-                {{ form(shop_link_form) }}
+
+            {% if kota_available %}
+                {% set publication_labels = {
+                    'ready': ['success', 'Prêt'],
+                    'missing': ['warning', 'À compléter'],
+                    'queued': ['info', 'En attente'],
+                    'running': ['info', 'En cours'],
+                    'failed': ['danger', 'Échec'],
+                    'linked': ['default', 'Créé'],
+                    'pending': ['info', 'En attente de validation par la plateforme'],
+                    'online': ['success', 'En ligne'],
+                } %}
+                <h4>Plateformes de réservation (Kota)</h4>
+                {% if workflow.publications.empty %}
+                    <p>
+                        Kota doit d'abord connaître le spectacle et ses séances. Cette vérification les y ajoute si
+                        besoin, puis liste les plateformes sur lesquelles le spectacle peut être mis en ligne.
+                    </p>
+                    <form method="post" action="{{ path('app_workflow_publication_refresh', {id: workflow.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('workflow_publication_' ~ workflow.id) }}">
+                        <button type="submit" class="btn btn-primary">Vérifier le spectacle dans Kota</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{{ path('app_workflow_publication_publish', {id: workflow.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('workflow_publication_' ~ workflow.id) }}">
+                        <table class="table table-bordered">
+                            <thead>
+                            <tr>
+                                <th></th>
+                                <th>Plateforme</th>
+                                <th>État</th>
+                                <th>Détail</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for publication in workflow.publications %}
+                                {% set label = publication_labels[publication.state] ?? ['default', publication.state] %}
+                                <tr>
+                                    <td>
+                                        <input type="checkbox" name="platforms[]" value="{{ publication.kotaPlatformId }}"
+                                               {% if publication.selected %}checked{% endif %}
+                                               {% if publication.onPlatform or publication.underWay %}disabled{% endif %}>
+                                    </td>
+                                    <td>{{ publication.platformName }}{% if publication.dryRun %} <em>(mode test dans Kota : rien n'est envoyé)</em>{% endif %}</td>
+                                    <td><span class="label label-{{ label[0] }}">{{ label[1] }}</span></td>
+                                    <td>
+                                        {% if publication.publicUrl %}
+                                            <a href="{{ publication.publicUrl }}" target="_blank" rel="noopener">{{ publication.publicUrl }}</a>
+                                        {% elseif publication.missingFields is not empty %}
+                                            À compléter dans Kota : {{ publication.missingFields|join(', ') }}
+                                        {% endif %}
+                                        {% if publication.message %}<br><small>{{ publication.message }}</small>{% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                        <button type="submit" class="btn btn-primary" {% if not can_publish %}disabled{% endif %}>
+                            Diffuser sur les plateformes cochées
+                        </button>
+                        <button type="submit" class="btn btn-default"
+                                formaction="{{ path('app_workflow_publication_select', {id: workflow.id}) }}">
+                            Enregistrer le choix
+                        </button>
+                        <button type="submit" class="btn btn-default"
+                                formaction="{{ path('app_workflow_publication_refresh', {id: workflow.id}) }}">
+                            Actualiser
+                        </button>
+                    </form>
+                    {% if not can_publish %}
+                        <p><small>
+                            Le bouton s'active quand au moins une plateforme est cochée et que toutes les plateformes
+                            cochées sont prêtes. Pour changer l'état d'une plateforme, complétez le spectacle dans Kota,
+                            puis cliquez sur « Actualiser ».
+                        </small></p>
+                    {% endif %}
+                {% endif %}
             {% else %}
-                <p>
-                    Le site possède déjà un lien de réservation
-                </p>
+                <p><em>Kota n'est pas configuré : ajoutez le lien de réservation à la main.</em></p>
             {% endif %}
+
+            <h4>Liens de réservation du site</h4>
+            {% if workflow.associatedShow.shopLinks.empty %}
+                <p>Le site n'a pas encore de lien de réservation pour ce spectacle.</p>
+            {% else %}
+                <ul>
+                    {% for item in workflow.associatedShow.shopLinks %}
+                        <li>{{ item.link.title }} : <a href="{{ item.link.url }}" target="_blank" rel="noopener">{{ item.link.url }}</a></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            <details>
+                <summary>Ajouter un lien de réservation à la main</summary>
+                {{ form(shop_link_form) }}
+            </details>
         </div>
         {{ workflow_section_end() }}
         {{ workflow_section_start(workflow, constant('App\\Entity\\Workflow::STEP_HIGHTLIGHT')) }}

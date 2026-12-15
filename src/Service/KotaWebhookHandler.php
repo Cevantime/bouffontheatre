@@ -12,6 +12,7 @@ class KotaWebhookHandler
     public function __construct(
         private readonly ProcessedWebhookEventRepository $processed,
         private readonly KotaAvailabilitySynchronizer $synchronizer,
+        private readonly WorkflowPublicationService $publications,
         private readonly EntityManagerInterface $em,
         private readonly LoggerInterface $logger,
     ) {
@@ -42,6 +43,7 @@ class KotaWebhookHandler
             match ($type) {
                 'platform.sync.succeeded', 'platform.sync.failed' => $this->handleSyncEvent($data),
                 'incident.opened', 'incident.resolved' => $this->handleIncidentEvent($data),
+                'show.diffusion.succeeded', 'show.diffusion.failed' => $this->handleDiffusionEvent($data),
                 default => $this->logger->info('Ignoring Kota webhook event type {type}.', ['type' => $type, 'eventId' => $eventId]),
             };
         } catch (\Throwable $e) {
@@ -82,6 +84,21 @@ class KotaWebhookHandler
         }
 
         $this->logger->info('Kota webhook sync processed ({count} show(s) refreshed).', ['count' => $synced]);
+    }
+
+    /**
+     * A diffusion asked for by a workflow is over: its platforms are read again, so that the states and the links show.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function handleDiffusionEvent(array $data): void
+    {
+        if (!is_numeric($data['showId'] ?? null)) {
+            return;
+        }
+
+        $refreshed = $this->publications->refreshByKotaShowId((int) $data['showId']);
+        $this->logger->info('Kota diffusion webhook processed ({count} workflow(s) refreshed).', ['count' => $refreshed]);
     }
 
     /**
