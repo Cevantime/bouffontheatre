@@ -103,10 +103,10 @@ up() {
   prepare_kota
 
   kota_env
-  start_bg kota-web "$KOTA_DIR" php -d variables_order=EGPCS -S "127.0.0.1:$KOTA_PORT" -t public public/index.php
+  start_bg kota-web "$KOTA_DIR" php -d variables_order=EGPCS -S "127.0.0.1:$KOTA_PORT" -t public
   start_bg kota-worker "$KOTA_DIR" php bin/console messenger:consume async -vv
   site_env
-  start_bg site-web "$SITE_DIR" php -d variables_order=EGPCS -S "127.0.0.1:$SITE_PORT" -t public public/index.php
+  start_bg site-web "$SITE_DIR" php -d variables_order=EGPCS -S "127.0.0.1:$SITE_PORT" -t public
   sleep 2
   status
   cat <<MSG
